@@ -1,0 +1,245 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Treedle</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Source+Sans+3:wght@400;600;800&family=Source+Serif+4:opsz,wght@8..60,700&display=swap" rel="stylesheet">
+<style>
+/*
+VOICE: playful campus game, crisp and confident
+IDEA: a Main Quad arcade, the board sits under red-tile arches
+PICTURE: the board itself, framed by a cardinal band with an arch-and-tile motif
+COLOUR and TYPE: Cardinal red band, Palo Alto green for hits, Stanford gold for near; Source Serif title, Source Sans tiles
+LAYOUT: one centered column: band, board, keyboard; dialogs over it
+*/
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#141313);--ink:light-dark(#1d1a1a,#f2eeee);--card:light-dark(#8c1515,#8c1515);--edge:light-dark(#d6d1d1,#3c3838);--key:light-dark(#e9e4e4,#3a3535);--miss:light-dark(#7a7272,#4a4444);--hit:#175e54;--near:#c99100;--mut:light-dark(#6a6262,#aaa2a2)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Source Sans 3",system-ui,sans-serif;overflow-x:clip;min-height:100dvh;display:flex;flex-direction:column}
+header{background:var(--card);color:#fff;position:relative;padding:18px max(4vw,14px) 34px;text-align:center}
+header svg{position:absolute;left:0;right:0;bottom:0;width:100%;height:22px}
+h1{font:700 clamp(30px,6vw,44px)/1.05 "Source Serif 4",Georgia,serif;margin:0}
+.sub{margin:4px 0 0;opacity:.85;font-size:15px}
+.bar{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin-top:12px;position:relative;z-index:1}
+button{font:inherit;cursor:pointer}
+.pill{min-height:40px;padding:0 16px;border-radius:999px;border:1.5px solid rgba(255,255,255,.6);background:transparent;color:#fff;font-weight:600;font-size:15px}
+.pill[aria-pressed=true]{background:#fff;color:var(--card);border-color:#fff}
+.pill:focus-visible,.k:focus-visible,.btn:focus-visible{outline:3px solid var(--near);outline-offset:2px}
+main{flex:1;display:flex;flex-direction:column;align-items:center;gap:18px;padding:22px 10px 18px}
+.toast{position:fixed;top:14px;left:50%;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:8px;font-weight:600;opacity:0;pointer-events:none;transition:opacity .2s;z-index:20}
+.toast.on{opacity:1}
+#board{display:grid;grid-template-rows:repeat(6,1fr);gap:6px;width:min(330px,88vw)}
+.row{display:grid;grid-template-columns:repeat(5,1fr);gap:6px}
+.t{aspect-ratio:1;border:2px solid var(--edge);display:grid;place-items:center;font-weight:800;font-size:clamp(24px,7vw,32px);text-transform:uppercase;border-radius:4px;user-select:none}
+.t.f{border-color:var(--mut);animation:pop .1s}
+.t.hit,.t.near,.t.miss{color:#fff;border-color:transparent}
+.t.hit{background:var(--hit)}.t.near{background:var(--near)}.t.miss{background:var(--miss)}
+.t.flip{animation:flip .5s ease both}
+.row.shake{animation:shake .4s}
+@keyframes pop{50%{transform:scale(1.08)}}
+@keyframes flip{0%{transform:rotateX(0)}50%{transform:rotateX(90deg)}100%{transform:rotateX(0)}}
+@keyframes shake{20%,60%{transform:translateX(-6px)}40%,80%{transform:translateX(6px)}}
+@media(prefers-reduced-motion:reduce){.t,.row{animation:none!important}}
+#kb{width:min(500px,100%);display:flex;flex-direction:column;gap:7px}
+.kr{display:flex;gap:5px;justify-content:center}
+.k{flex:1;max-width:44px;height:54px;border:0;border-radius:6px;background:var(--key);color:var(--ink);font-weight:800;font-size:15px;text-transform:uppercase;padding:0}
+.k.wide{max-width:68px;flex:1.5;font-size:12px}
+.k.hit{background:var(--hit);color:#fff}.k.near{background:var(--near);color:#fff}.k.miss{background:var(--miss);color:#fff}
+.spacer{flex:.5;max-width:20px}
+.ov{position:fixed;inset:0;background:rgba(0,0,0,.5);display:none;place-items:center;padding:16px;z-index:10}
+.ov.on{display:grid}
+.dlg{background:var(--bg);color:var(--ink);border-radius:12px;max-width:400px;width:100%;padding:24px;box-shadow:0 20px 60px rgba(0,0,0,.35);max-height:90dvh;overflow:auto}
+.dlg h2{font:700 26px/1.1 "Source Serif 4",Georgia,serif;margin:0 0 6px}
+.ans{font-weight:800;font-size:28px;letter-spacing:.12em;color:var(--hit);margin:6px 0}
+.fact{margin:0 0 16px}
+.stats{display:grid;grid-template-columns:repeat(4,1fr);text-align:center;gap:6px;margin:12px 0}
+.stats b{display:block;font-size:26px;line-height:1.1}.stats span{font-size:13px;color:var(--mut)}
+.dist{display:flex;flex-direction:column;gap:4px;margin:8px 0 16px;font-size:14px}
+.dr{display:flex;gap:6px;align-items:center}.dr i{font-style:normal;width:1em}
+.db{background:var(--miss);color:#fff;text-align:right;padding:0 6px;font-weight:700;min-width:22px;border-radius:3px}
+.db.cur{background:var(--hit)}
+.acts{display:flex;gap:8px;flex-wrap:wrap}
+.btn{flex:1;min-height:46px;border-radius:999px;border:0;background:var(--card);color:#fff;font-weight:700;font-size:16px;padding:0 16px}
+.btn.alt{background:var(--key);color:var(--ink)}
+.ex{display:flex;gap:4px;margin:6px 0 2px}.ex .t{width:38px;font-size:20px}
+.dlg p{margin:6px 0}
+footer{text-align:center;font-size:13px;color:var(--mut);padding:0 12px 14px}
+</style>
+</head>
+<body>
+<header>
+  <h1>Treedle</h1>
+  <p class="sub">Guess the five-letter Stanford word in six tries.</p>
+  <div class="bar">
+    <button class="pill" id="bHelp">How to play</button>
+    <button class="pill" id="bStats">Stats</button>
+  </div>
+  <svg viewBox="0 0 1200 22" preserveAspectRatio="none" aria-hidden="true">
+    <defs><pattern id="arc" width="60" height="22" patternUnits="userSpaceOnUse"><path d="M0 22V10a30 12 0 0 1 60 0v12z" fill="var(--bg)"/></pattern></defs>
+    <rect width="1200" height="22" fill="url(#arc)"/>
+  </svg>
+</header>
+<main>
+  <div id="board" aria-label="Game board"></div>
+  <div id="kb" aria-label="Keyboard"></div>
+</main>
+<footer id="foot"></footer>
+<div class="toast" id="toast" role="status"></div>
+
+<div class="ov" id="ovEnd"><div class="dlg" role="dialog" aria-labelledby="endH">
+  <h2 id="endH"></h2>
+  <div class="ans" id="endW"></div>
+  <p class="fact" id="endF"></p>
+  <div id="endStats"></div>
+  <div class="acts">
+    <button class="btn" id="bShare">Copy result</button>
+    <button class="btn alt" id="bEndX">Close</button>
+  </div>
+</div></div>
+
+<div class="ov" id="ovHelp"><div class="dlg" role="dialog" aria-labelledby="helpH">
+  <h2 id="helpH">How to play</h2>
+  <p>Every answer is a Stanford word: dorms, buildings, traditions, campus life. Type any five letters and press Enter.</p>
+  <div class="ex"><div class="t hit">T</div><div class="t">R</div><div class="t">E</div><div class="t">E</div><div class="t">S</div></div>
+  <p><b>Green</b>: right letter, right spot.</p>
+  <div class="ex"><div class="t">C</div><div class="t near">O</div><div class="t">U</div><div class="t">P</div><div class="t">A</div></div>
+  <p><b>Gold</b>: in the word, wrong spot.</p>
+  <div class="ex"><div class="t">G</div><div class="t">A</div><div class="t">T</div><div class="t miss">E</div><div class="t">S</div></div>
+  <p><b>Gray</b>: not in the word.</p>
+  <p>Everyone gets the same word each day. Come back tomorrow for a new one.</p>
+  <div class="acts"><button class="btn" id="bHelpX">Let's go</button></div>
+</div></div>
+
+<div class="ov" id="ovStats"><div class="dlg" role="dialog" aria-labelledby="stH">
+  <h2 id="stH">Your stats</h2>
+  <div id="stBody"></div>
+  <div class="acts"><button class="btn alt" id="bStatsX">Close</button></div>
+</div></div>
+
+<script>
+{
+const WORDS=[
+["TREES","The Stanford Tree: the band's famously homemade, unofficial mascot."],
+["ROBLE","Roble Hall, one of the oldest dorms on campus."],
+["TOYON","Toyon Hall, home of the eating clubs."],
+["FLOMO","Florence Moore Hall, better known as FloMo."],
+["STERN","Stern Hall, a big first-year and upperclass complex."],
+["CEDRO","Cedro, one of the houses in Wilbur Hall."],
+["OTERO","Otero, another Wilbur Hall house."],
+["MIRLO","Mirlo, one of the houses in FloMo."],
+["OKADA","Okada House, the Asian American themed dorm in Wilbur."],
+["RAINS","Rains Houses, the graduate apartments on Campus Drive."],
+["LYMAN","Lyman, the graduate residences off Escondido Road."],
+["FROSH","First-year students, and the dorms full of them."],
+["GATES","The Gates Computer Science Building."],
+["HUANG","The Huang Engineering Center, with its basement café."],
+["CLARK","The Clark Center, hub for bioengineering and biosciences."],
+["GREEN","Cecil H. Green Library, the main humanities library."],
+["MEYER","Meyer Green, the lawn where Meyer Library once stood."],
+["TOWER","Hoover Tower, the tallest landmark on campus."],
+["RODIN","The Rodin Sculpture Garden by the Cantor Arts Center."],
+["PALMS","Palm Drive, the mile-long entrance to campus."],
+["BIKES","Everyone bikes. Beware the traffic circles."],
+["QUADS","The Main Quad and its sandstone arcades."],
+["TILES","The red-tile roofs that cap nearly every sandstone building."],
+["BRAUN","The Braun Music Center."],
+["COUPA","Coupa Café, fuel for problem sets and startup ideas."],
+["CARDS","Go Cards! Short for the Stanford Cardinal."],
+["BEARS","Cal's Golden Bears, the rival in the Big Game."],
+["HACKS","TreeHacks, Stanford's big hackathon."],
+["PITCH","What every Stanford startup is always working on."],
+["SUMAC","Stanford University Mathematics Camp."],
+["FINAL","Survived dead week? Now it's finals."],
+["WACKY","The Wacky Walk, the costumed parade at Commencement."],
+["ALUMS","The alumni who keep coming back for reunions."],
+["DORMS","Where you'll live all four years."]
+].filter(w=>w[0].length===5);
+
+const $=id=>document.getElementById(id);
+const store={get(k,d){try{const v=localStorage.getItem(k);return v?JSON.parse(v):d}catch(e){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
+
+function localKey(d){return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0")}
+const today=new Date();const tKey=localKey(today);
+const dayNum=Math.floor((Date.UTC(today.getFullYear(),today.getMonth(),today.getDate())-Date.UTC(2026,0,1))/864e5);
+// deterministic shuffle so the daily order isn't alphabetical
+function seeded(n){let s=20301;const a=[...Array(n).keys()];for(let i=n-1;i>0;i--){s=(s*16807)%2147483647;const j=s%(i+1);[a[i],a[j]]=[a[j],a[i]]}return a}
+const order=seeded(WORDS.length);
+// hand-picked answers for specific days (local date)
+const OVERRIDES={"2026-12-02":"FLOMO"};
+const ovIdx=OVERRIDES[tKey]?WORDS.findIndex(w=>w[0]===OVERRIDES[tKey]):-1;
+const dailyIdx=ovIdx>=0?ovIdx:order[((dayNum%WORDS.length)+WORDS.length)%WORDS.length];
+const puzzleNo=dayNum+1;
+
+let ans,fact,guesses,cur,over,busy=false;
+
+const ROWS=["QWERTYUIOP","ASDFGHJKL","ZXCVBNM"];
+$("kb").innerHTML=ROWS.map((r,i)=>'<div class="kr">'+(i===1?'<span class="spacer"></span>':'')+(i===2?'<button class="k wide" data-k="Enter">Enter</button>':'')+[...r].map(c=>`<button class="k" data-k="${c}" id="k${c}">${c}</button>`).join('')+(i===2?'<button class="k wide" data-k="Back" aria-label="Delete">Del</button>':'')+(i===1?'<span class="spacer"></span>':'')+'</div>').join('');
+$("board").innerHTML=Array.from({length:6},(_,r)=>'<div class="row" id="r'+r+'">'+Array.from({length:5},(_,c)=>`<div class="t" id="t${r}${c}"></div>`).join('')+'</div>').join('');
+
+function score(g,a){const res=Array(5).fill("miss"),left={};for(let i=0;i<5;i++){if(g[i]===a[i])res[i]="hit";else left[a[i]]=(left[a[i]]||0)+1}for(let i=0;i<5;i++){if(res[i]!=="hit"&&left[g[i]]){res[i]="near";left[g[i]]--}}return res}
+
+function toast(m,ms=1400){const t=$("toast");t.textContent=m;t.classList.add("on");clearTimeout(toast.h);toast.h=setTimeout(()=>t.classList.remove("on"),ms)}
+
+function paintKeys(){const rank={miss:1,near:2,hit:3},best={};guesses.forEach(g=>{score(g,ans).forEach((s,i)=>{if(!best[g[i]]||rank[s]>rank[best[g[i]]])best[g[i]]=s})});for(const c of "ABCDEFGHIJKLMNOPQRSTUVWXYZ"){const k=$("k"+c);k.className="k"+(best[c]?" "+best[c]:"")}}
+
+function drawRow(r,word,res,anim){for(let c=0;c<5;c++){const t=$("t"+r+c);t.textContent=word[c]||"";t.className="t"+(word[c]?" f":"");if(res){if(anim){setTimeout(()=>{t.classList.add("flip");setTimeout(()=>{t.classList.add(res[c])},250)},c*250)}else t.classList.add(res[c])}}}
+
+function render(){for(let r=0;r<6;r++){if(r<guesses.length)drawRow(r,guesses[r],score(guesses[r],ans),false);else if(r===guesses.length&&!over)drawRow(r,cur,null);else drawRow(r,"",null)}paintKeys()}
+
+function start(){cur="";
+ [ans,fact]=WORDS[dailyIdx];const sv=store.get("sfd-day",null);guesses=sv&&sv.key===tKey?sv.g:[];over=guesses.includes(ans)||guesses.length>=6;$("foot").textContent="Treedle #"+puzzleNo+" · new word at midnight";
+ render();if(over)setTimeout(()=>showEnd(false),300)}
+
+function saveDaily(){store.set("sfd-day",{key:tKey,g:guesses})}
+
+function recordStats(won){const s=store.get("sfd-stats",{played:0,wins:0,streak:0,max:0,dist:[0,0,0,0,0,0],last:null});if(s.last===tKey)return;
+ const y=new Date(today);y.setDate(y.getDate()-1);
+ s.played++;if(won){s.wins++;s.dist[guesses.length-1]++;s.streak=(s.lastWin===localKey(y)?s.streak:0)+1;s.max=Math.max(s.max,s.streak);s.lastWin=tKey}else s.streak=0;s.last=tKey;store.set("sfd-stats",s)}
+
+function statsHTML(hl){const s=store.get("sfd-stats",{played:0,wins:0,streak:0,max:0,dist:[0,0,0,0,0,0]});const mx=Math.max(1,...s.dist);
+ return `<div class="stats"><div><b>${s.played}</b><span>Played</span></div><div><b>${s.played?Math.round(100*s.wins/s.played):0}</b><span>Win %</span></div><div><b>${s.streak}</b><span>Streak</span></div><div><b>${s.max}</b><span>Best</span></div></div><div class="dist">`+s.dist.map((n,i)=>`<div class="dr"><i>${i+1}</i><div class="db${hl===i+1?" cur":""}" style="width:${8+92*n/mx}%">${n}</div></div>`).join('')+'</div>'}
+
+function showEnd(fresh){const won=guesses.includes(ans);
+ $("endH").textContent=won?["Genius!","Brilliant!","Splendid!","Nice work!","Phew, got it!","Clutch!"][guesses.length-1]:"Next time!";
+ $("endW").textContent=ans;$("endF").textContent=fact;
+ $("endStats").innerHTML=statsHTML(won?guesses.length:0);
+ $("ovEnd").classList.add("on");$("bShare").focus()}
+
+function submit(){if(busy||over)return;const r=guesses.length;
+ if(cur.length<5){$("r"+r).classList.remove("shake");void $("r"+r).offsetWidth;$("r"+r).classList.add("shake");toast("Not enough letters");return}
+ const res=score(cur,ans);guesses.push(cur);busy=true;drawRow(r,cur,res,true);const g=cur;cur="";
+ setTimeout(()=>{busy=false;paintKeys();
+  if(g===ans){over=true;saveDaily();recordStats(true);setTimeout(()=>showEnd(true),500)}
+  else if(guesses.length>=6){over=true;saveDaily();recordStats(false);toast(ans,1800);setTimeout(()=>showEnd(true),1200)}
+  else saveDaily()},1500)}
+
+function press(k){if($("ovEnd").classList.contains("on")||$("ovHelp").classList.contains("on")||$("ovStats").classList.contains("on"))return;
+ if(over||busy)return;
+ if(k==="Enter")return submit();
+ if(k==="Back"){cur=cur.slice(0,-1)}else if(/^[A-Z]$/.test(k)&&cur.length<5){cur+=k}else return;
+ drawRow(guesses.length,cur,null)}
+
+$("kb").addEventListener("click",e=>{const b=e.target.closest(".k");if(b){press(b.dataset.k);b.blur()}});
+document.addEventListener("keydown",e=>{if(e.ctrlKey||e.metaKey||e.altKey)return;
+ if(e.key==="Escape"){document.querySelectorAll(".ov.on").forEach(o=>o.classList.remove("on"));return}
+ if(e.target.closest&&e.target.closest(".pill,.btn")&&e.key==="Enter")return;
+ if(e.key==="Enter"){e.preventDefault();press("Enter")}else if(e.key==="Backspace")press("Back");else if(/^[a-zA-Z]$/.test(e.key))press(e.key.toUpperCase())});
+
+function shareText(){const won=guesses.includes(ans);const head="Treedle #"+puzzleNo;const em={hit:"🟩",near:"🟨",miss:"⬜"};
+ return head+" "+(won?guesses.length:"X")+"/6\n\n"+guesses.map(g=>score(g,ans).map(s=>em[s]).join('')).join('\n')}
+$("bShare").onclick=async()=>{try{await navigator.clipboard.writeText(shareText());toast("Copied! Paste it in the group chat")}catch(e){toast("Couldn't copy here, sorry")}};
+$("bEndX").onclick=()=>$("ovEnd").classList.remove("on");
+$("bHelp").onclick=()=>$("ovHelp").classList.add("on");
+$("bHelpX").onclick=()=>{$("ovHelp").classList.remove("on");store.set("sfd-seen",1)};
+$("bStats").onclick=()=>{$("stBody").innerHTML=statsHTML(0);$("ovStats").classList.add("on")};
+$("bStatsX").onclick=()=>$("ovStats").classList.remove("on");
+document.querySelectorAll(".ov").forEach(o=>o.addEventListener("click",e=>{if(e.target===o)o.classList.remove("on")}));
+
+start();
+if(!store.get("sfd-seen",0))$("ovHelp").classList.add("on");
+}
+</script>
+</body>
+</html>
